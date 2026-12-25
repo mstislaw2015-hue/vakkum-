@@ -121,7 +121,7 @@ function pickTheme(d=new Date()){
 }
 const THEME_NAMES={newyear:'Новый год',feb23:'23 Февраля',mar8:'8 Марта',halloween:'Хэллоуин',winter:'Зима',spring:'Весна',summer:'Лето',autumn:'Осень',none:'Без оформления'};
 // режим оформления лежит на сервере, у всех один: auto = по дате, manual = выбранный ивент, off = без оформления
-let SETTINGS={mode:'auto',event:null};
+let SETTINGS={mode:'auto',event:null,greetings_on:true,maintenance:false};
 const _q=new URLSearchParams(location.search).get('date');
 function currentTheme(){
   if(_q&&!isNaN(new Date(_q)))return pickTheme(new Date(_q));
@@ -132,8 +132,8 @@ function currentTheme(){
 let T=currentTheme();
 async function loadSettings(){
   try{
-    const {data}=await sb.from('site_settings').select('mode,event').eq('id',1).single();
-    if(data)SETTINGS={mode:data.mode,event:data.event};
+    const {data}=await sb.from('site_settings').select('mode,event,greetings_on,maintenance').eq('id',1).single();
+    if(data)SETTINGS={mode:data.mode,event:data.event,greetings_on:data.greetings_on!==false,maintenance:data.maintenance===true};
   }catch(e){}
   return SETTINGS;
 }
@@ -149,12 +149,12 @@ function drawSnow(){
     s.append(f)}
 }
 // применить настройки с сервера; если оформление поменялось, перерисовать страницу
-let _themeKey='';
+let _themeKey='',_wasMaint=false;
 async function syncTheme(first){
   await loadSettings();
   T=currentTheme();
-  const key=JSON.stringify([T.mark,T.text,T.flakes,T.garland]);
-  if(key!==_themeKey){_themeKey=key;drawSnow();if(!first&&page==='home')render()}
+  const key=JSON.stringify([T.mark,T.text,T.flakes,T.garland,SETTINGS.maintenance]);
+  if(key!==_themeKey){_themeKey=key;drawSnow();if(!first&&(page==='home'||SETTINGS.maintenance||_wasMaint))render();_wasMaint=SETTINGS.maintenance}
 }
 
 // безопасное создание элементов: текст всегда через textContent
@@ -201,6 +201,10 @@ async function go(p,arg){
 }
 async function render(){
   const app=$('#app');app.textContent='';
+  if(SETTINGS.maintenance&&!isStaff()&&page!=='login'){
+    app.append(h('div',{class:'card hero'},h('div',{class:'rings'}),h('h2',null,'Технические работы'),h('p',{class:'muted'},'Мы немного обновляем сайт. Скоро вернёмся, загляните чуть позже.'),h('button',{class:'gh',onclick:()=>go('login')},'Вход для сотрудников')));
+    return;
+  }
   const pages={home:pHome,login:pLogin,dash:pDash,cats:pCats,users:pUsers,chat:pChat,chats:pChats,thread:pThread,director:pDirector};
   if(!me&&!['home','login'].includes(page))page='login';
   await (pages[page]||pHome)(app);
@@ -386,13 +390,46 @@ async function pDirector(app){
   async function save(mode,event){
     const {error}=await sb.from('site_settings').update({mode,event,updated_by:me.id,updated_at:new Date().toISOString()}).eq('id',1);
     if(error)return toast('Не сохранилось: '+error.message,true);
-    SETTINGS={mode,event};await log('event_set',mode+(event?' '+event:''));
+    SETTINGS={...SETTINGS,mode,event};await log('event_set',mode+(event?' '+event:''));
     T=currentTheme();drawSnow();showInfo();toast('Оформление изменено');
   }
   auto.onchange=()=>{auto.checked?save('auto',null):save(sel.value==='none'?'off':'manual',sel.value==='none'?null:sel.value)};
   sel.onchange=()=>{auto.checked=false;save(sel.value==='none'?'off':'manual',sel.value==='none'?null:sel.value)};
   ev.append(sel,info);showInfo();
-  app.append(g,ev,l);
+  const gr=h('div',{class:'card'},h('h2',null,'Поздравления в чат'));
+  gr.append(h('p',{class:'muted'},'Поздравление уходит каждому клиенту от вашего имени. Тому, кто уже получил этот праздник в этом году, повторно не приходит.'));
+  const gon=h('input',{type:'checkbox',style:'width:auto'});gon.checked=SETTINGS.greetings_on!==false;
+  gr.append(h('label',{style:'display:flex;gap:10px;align-items:center;margin:12px 0'},gon,'Автопоздравления в праздники (в 9 утра)'));
+  gon.onchange=async()=>{
+    const {error}=await sb.from('site_settings').update({greetings_on:gon.checked}).eq('id',1);
+    if(error){gon.checked=!gon.checked;return toast('Не сохранилось: '+error.message,true)}
+    SETTINGS.greetings_on=gon.checked;await log('greetings_toggle',gon.checked?'on':'off');
+    toast(gon.checked?'Автопоздравления включены':'Автопоздравления выключены');
+  };
+  const GREET_NAMES={newyear_eve:'Канун Нового года',newyear:'Новый год',feb23:'23 Февраля',mar8:'8 Марта',halloween:'Хэллоуин'};
+  const gsel=h('select',{'aria-label':'Праздник'},Object.entries(GREET_NAMES).map(([k,v])=>h('option',{value:k},v)));
+  const gbtn=h('button',{class:'pr',type:'button'},'Отправить сейчас всем клиентам');
+  gbtn.onclick=async()=>{
+    if(!confirm('Отправить поздравление «'+GREET_NAMES[gsel.value]+'» всем клиентам сейчас?'))return;
+    gbtn.disabled=true;
+    const {data,error}=await sb.rpc('send_greeting_now',{holiday:gsel.value});
+    gbtn.disabled=false;
+    if(error)return toast('Не отправилось: '+error.message,true);
+    await log('greeting_sent',gsel.value+' клиентов: '+data);
+    toast(data?('Отправлено клиентам: '+data):'Все уже получили это поздравление');
+  };
+  gr.append(gsel,gbtn);
+  const mt=h('div',{class:'card'},h('h2',null,'Технические работы'));
+  mt.append(h('p',{class:'muted'},'Пока включено, клиенты и гости видят заглушку. Директор, заместитель и мастера работают как обычно.'));
+  const mon=h('input',{type:'checkbox',style:'width:auto'});mon.checked=SETTINGS.maintenance===true;
+  mt.append(h('label',{style:'display:flex;gap:10px;align-items:center;margin:12px 0'},mon,'Включить технические работы'));
+  mon.onchange=async()=>{
+    const {error}=await sb.from('site_settings').update({maintenance:mon.checked}).eq('id',1);
+    if(error){mon.checked=!mon.checked;return toast('Не сохранилось: '+error.message,true)}
+    SETTINGS.maintenance=mon.checked;await log('maintenance',mon.checked?'on':'off');
+    toast(mon.checked?'Сайт закрыт для клиентов':'Сайт снова открыт');
+  };
+  app.append(g,mt,ev,gr,l);
 }
 
 Promise.all([loadMe(),syncTheme(true)]).then(()=>{renderNav();render()});
