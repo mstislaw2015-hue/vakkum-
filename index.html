@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вакуум.студия</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23291c3e'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%232f8f83' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23b4435c'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Golos+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f1f4;--ink:#291c3e;--card:#fff;--teal:#2f8f83;--rose:#b4435c;--line:#291c3e22;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1228;--ink:#f6f1f4;--card:#291c3e;--line:#f6f1f433;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Unbounded,sans-serif;line-height:1.2}
+h2{font-size:1.4rem;margin-bottom:16px}
+h3{font-size:1rem;margin:18px 0 8px}
+header.top{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--ink);color:#f6f1f4;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header.top b{font-family:Unbounded,sans-serif;font-size:1.05rem;margin-right:auto;display:flex;align-items:center;gap:10px}
+header.top b i{width:22px;height:22px;border-radius:50%;border:6px solid var(--teal);background:var(--rose);display:inline-block}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;color:inherit;border:1px solid #f6f1f455;padding:6px 12px;border-radius:999px;font:inherit;cursor:pointer}
+nav button.on{background:var(--teal);border-color:var(--teal)}
+main{max-width:880px;margin:auto;padding:28px 18px 80px}
+.card{background:var(--card);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 18px #291c3e14;animation:up .5s both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+.hero{text-align:center;padding:48px 10px 30px}
+.hero h1{font-size:clamp(2rem,8vw,3.6rem);margin-bottom:10px}
+.hero .rings{width:120px;height:120px;border-radius:50%;border:26px solid var(--teal);background:var(--rose);margin:0 auto 24px;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+input,select,textarea,button{font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+form{display:grid;gap:10px}
+button.pr,button.sm{background:var(--rose);color:#fff;border:0;font-weight:600;cursor:pointer;transition:transform .15s}
+button.pr:hover,button.sm:hover{transform:scale(1.03)}
+button.sm{padding:5px 10px;font-size:.85rem}
+button.gh{background:transparent;cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0;flex-wrap:wrap}
+.row:last-child{border:0}
+.row .info{flex:1;min-width:160px;overflow-wrap:anywhere}
+.muted{opacity:.65;font-size:.9rem}
+.msg{margin:6px 0;padding:8px 12px;border-radius:14px;max-width:80%;background:var(--bg);animation:up .3s both;overflow-wrap:anywhere}
+.msg.mine{margin-left:auto;background:var(--teal);color:#fff}
+.chat{max-height:50vh;overflow:auto;display:flex;flex-direction:column}
+.badge{background:var(--rose);color:#fff;border-radius:999px;padding:1px 8px;font-size:.8rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;animation:up .3s both;z-index:20;max-width:90vw}
+.toast.err{background:var(--rose);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{text-align:center;padding:14px;border-radius:14px;background:var(--bg)}
+.stat b{display:block;font-family:Unbounded,sans-serif;font-size:1.6rem;color:var(--teal)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><b><i></i>Вакуум.студия</b><nav id="nav"></nav></header>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb=supabase.createClient('https://xpsjiyjrlldlbsymyepx.supabase.co','sb_publishable_rtJ1qAlyiYtA75PBkcdkRQ_veELQ3Fs');
+const DOMAIN='@vakuum.app';
+const ROLES={client:'Клиент',worker:'Мастер',director:'Директор'};
+const $=(s,p=document)=>p.querySelector(s);
+let me=null,page='home',timer=null,chatClient=null;
+
+// безопасное создание элементов: текст всегда через textContent
+function h(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(k.startsWith('on'))n[k]=v;else if(v===true)n.setAttribute(k,'');else if(v!==false&&v!=null)n.setAttribute(k,v);
+  }
+  kids.flat().forEach(c=>{if(c==null||c===false)return;n.append(c.nodeType?c:document.createTextNode(c))});
+  return n;
+}
+function toast(text,err){const t=h('div',{class:'toast'+(err?' err':'')},text);document.body.append(t);setTimeout(()=>t.remove(),3500)}
+const fmtDay=d=>d.split('-').reverse().join('.');
+const fmtTime=t=>t.slice(0,5);
+const fmtDT=s=>new Date(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const mail=l=>l.trim().toLowerCase()+DOMAIN;
+async function log(action,details=''){if(me)await sb.from('audit_log').insert({user_name:me.name||me.login,action,details})}
+
+async function loadMe(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){me=null;return}
+  const {data}=await sb.from('profiles').select('*').eq('id',user.id).single();
+  me=data&&data.active?data:null;
+  if(data&&!data.active){await sb.auth.signOut();toast('Аккаунт отключён',true)}
+}
+const isStaff=()=>me&&(me.role==='worker'||me.role==='director');
+
+function renderNav(){
+  const nav=$('#nav');nav.textContent='';
+  const items=[['home','Главная']];
+  if(me){
+    items.push(['dash',isStaff()?'Записи':'Мои записи']);
+    if(isStaff()){items.push(['cats','Категории'],['chats','Чат с клиентами'])}
+    else items.push(['chat','Чат']);
+    if(me.role==='director')items.push(['users','Аккаунты'],['director','Панель']);
+    items.push(['out','Выйти']);
+  }else items.push(['login','Войти']);
+  items.forEach(([k,t])=>nav.append(h('button',{class:page===k?'on':'',onclick:()=>go(k)},t)));
+}
+async function go(p,arg){
+  if(p==='out'){await log('logout');await sb.auth.signOut();me=null;page='home';clearInterval(timer);renderNav();return render()}
+  page=p;chatClient=arg||null;clearInterval(timer);renderNav();render();
+}
+async function render(){
+  const app=$('#app');app.textContent='';
+  const pages={home:pHome,login:pLogin,dash:pDash,cats:pCats,users:pUsers,chat:pChat,chats:pChats,thread:pThread,director:pDirector};
+  if(!me&&!['home','login'].includes(page))page='login';
+  await (pages[page]||pHome)(app);
+}
+async function pHome(app){
+  app.append(h('div',{class:'hero'},h('div',{class:'rings'}),h('h1',null,'Вакуум.студия'),h('p',{class:'muted'},'Вакуумный массаж. Запись, чат с мастером и ваши сеансы в одном месте.')));
+  const {data:cats}=await sb.from('categories').select('*').eq('active',true).order('name');
+  const c=h('div',{class:'card'},h('h2',null,'Что мы делаем'));
+  (cats||[]).forEach(x=>c.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.name),h('div',{class:'muted'},x.description)),h('span',null,x.price+' ₽ · '+x.duration+' мин'))));
+  if(!(cats||[]).length)c.append(h('p',{class:'muted'},'Категории пока не добавлены.'));
+  app.append(c);
+  if(!me)app.append(h('div',{class:'card'},h('p',null,'Чтобы записаться и написать мастеру, зарегистрируйтесь.'),h('button',{class:'pr',onclick:()=>go('login')},'Войти или зарегистрироваться')));
+}
+
+let loginMode='in';
+async function pLogin(app){
+  const reg=loginMode==='reg';
+  const f=h('form',{class:'card'},h('h2',null,reg?'Регистрация клиента':'Вход'));
+  const nm=reg?h('input',{placeholder:'Ваше имя',required:true,'aria-label':'Ваше имя'}):null;
+  const lg=h('input',{placeholder:'Логин (латиница и цифры)',required:true,'aria-label':'Логин'});
+  const pw=h('input',{type:'password',placeholder:'Пароль от 6 символов',required:true,'aria-label':'Пароль'});
+  if(nm)f.append(nm);f.append(lg,pw,h('button',{class:'pr'},reg?'Зарегистрироваться':'Войти'));
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    if(!/^[a-zA-Z0-9_.-]{3,30}$/.test(lg.value.trim()))return toast('Логин: 3-30 символов, латиница, цифры, точка, дефис',true);
+    if(pw.value.length<6)return toast('Пароль от 6 символов',true);
+    const creds={email:mail(lg.value),password:pw.value};
+    const {error}=reg?await sb.auth.signUp({...creds,options:{data:{name:nm.value.trim()}}}):await sb.auth.signInWithPassword(creds);
+    if(error)return toast(reg?'Не вышло: '+error.message:'Неверный логин или пароль',true);
+    await loadMe();
+    if(!me){toast('Аккаунт создан, войдите',true);loginMode='in';return render()}
+    await log(reg?'register':'login');
+    go('dash');
+  };
+  app.append(f,h('button',{class:'gh',onclick:()=>{loginMode=reg?'in':'reg';render()}},reg?'Назад ко входу':'Я клиент, хочу зарегистрироваться'));
+}
+
+async function pDash(app){
+  const {data:books}=await sb.from('bookings').select('*, cat:categories(name), worker:profiles!bookings_worker_id_fkey(name,login), client:profiles!bookings_client_id_fkey(name,login)').order('day',{ascending:false}).order('time',{ascending:false});
+  if(isStaff()){
+    const {data:clients}=await sb.from('profiles').select('id,name,login,phone').eq('role','client').eq('active',true).order('name');
+    const {data:workers}=await sb.from('profiles').select('id,name,login').in('role',['worker','director']).eq('active',true).order('name');
+    const {data:cats}=await sb.from('categories').select('id,name').eq('active',true).order('name');
+    const f=h('form',{class:'card'},h('h2',null,'Новая запись'));
+    const client=h('select',null,h('option',{value:''},'Гость (впишу имя)'),(clients||[]).map(c=>h('option',{value:c.id},(c.name||c.login)+(c.phone?', '+c.phone:''))));
+    const gn=h('input',{placeholder:'Имя гостя'});const gp=h('input',{placeholder:'Телефон гостя'});
+    const worker=h('select',null,(workers||[]).filter(w=>me.role==='director'||w.id===me.id).map(w=>h('option',{value:w.id,selected:w.id===me.id},w.name||w.login)));
+    const cat=h('select',null,h('option',{value:''},'Своя категория'),(cats||[]).map(c=>h('option',{value:c.id},c.name)));
+    const cc=h('input',{placeholder:'Своя категория (если не из списка)'});
+    const day=h('input',{type:'date',required:true,'aria-label':'Дата'});const tm=h('input',{type:'time',required:true,'aria-label':'Время'});
+    f.append(client,gn,gp,worker,cat,cc,day,tm,h('button',{class:'pr'},'Записать'));
+    client.onchange=()=>{gn.style.display=gp.style.display=client.value?'none':''};
+    f.onsubmit=async e=>{
+      e.preventDefault();
+      if(new Date(day.value+'T'+tm.value)<new Date())return toast('Нельзя записать на прошедшее время',true);
+      if(!client.value&&!gn.value.trim())return toast('Выберите клиента или впишите имя гостя',true);
+      if(!cat.value&&!cc.value.trim())return toast('Выберите категорию или впишите свою',true);
+      const row={client_id:client.value||null,guest_name:client.value?null:gn.value.trim(),guest_phone:client.value?null:gp.value.trim(),worker_id:worker.value,category_id:cc.value.trim()?null:(cat.value||null),custom_category:cc.value.trim()||null,day:day.value,time:tm.value};
+      const {error}=await sb.from('bookings').insert(row);
+      if(error)return toast(error.code==='23505'?'У этого мастера уже есть запись на это время':'Ошибка: '+error.message,true);
+      await log('booking_new',day.value+' '+tm.value);toast('Запись создана');render();
+    };
+    app.append(f);
+  }
+  const c=h('div',{class:'card'},h('h2',null,isStaff()?'Все записи':'Мои записи'));
+  (books||[]).forEach(x=>{
+    const who=x.client?(x.client.name||x.client.login):(x.guest_name||'Гость')+(x.guest_phone?', '+x.guest_phone:'');
+    const r=h('div',{class:'row'},h('div',{class:'info'},h('b',null,fmtDay(x.day)+' '+fmtTime(x.time)),h('div',{class:'muted'},(isStaff()?who+' · ':'')+(x.cat?x.cat.name:x.custom_category||'')+' · мастер '+(x.worker?(x.worker.name||x.worker.login):'')+(x.status==='cancelled'?' · отменена':''))));
+    if(isStaff()&&x.status==='active')r.append(h('button',{class:'sm',onclick:async()=>{await sb.from('bookings').update({status:'cancelled',cancelled_by:me.id}).eq('id',x.id);await log('booking_cancel','id='+x.id);toast('Запись отменена');render()}},'Отменить'));
+    c.append(r);
+  });
+  if(!(books||[]).length)c.append(h('p',{class:'muted'},isStaff()?'Записей пока нет.':'Записей пока нет. Запишитесь у мастера или напишите в чат.'));
+  app.append(c);
+}
+
+async function pCats(app){
+  const {data:cats}=await sb.from('categories').select('*').order('active',{ascending:false}).order('name');
+  const f=h('form',{class:'card'},h('h2',null,'Новая категория'));
+  const n=h('input',{placeholder:'Название',required:true});const d=h('input',{placeholder:'Описание'});
+  const p=h('input',{type:'number',min:0,placeholder:'Цена',required:true});const u=h('input',{type:'number',min:1,placeholder:'Длительность, мин',required:true});
+  f.append(n,d,p,u,h('button',{class:'pr'},'Добавить'));
+  f.onsubmit=async e=>{e.preventDefault();
+    const {error}=await sb.from('categories').insert({name:n.value.trim(),description:d.value.trim(),price:+p.value,duration:+u.value});
+    if(error)return toast(error.code==='23505'?'Такая категория уже есть':'Ошибка: '+error.message,true);
+    await log('category_add',n.value.trim());toast('Категория добавлена');render()};
+  const c=h('div',{class:'card'},h('h2',null,'Категории'));
+  (cats||[]).forEach(x=>c.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.name+(x.active?'':' (выключена)')),h('div',{class:'muted'},x.price+' ₽ · '+x.duration+' мин'+(x.description?' · '+x.description:''))),h('button',{class:'sm',onclick:async()=>{await sb.from('categories').update({active:!x.active}).eq('id',x.id);await log('category_toggle','id='+x.id);render()}},x.active?'Выключить':'Включить'))));
+  app.append(f,c);
+}
+
+async function pUsers(app){
+  const {data:users}=await sb.from('profiles').select('*').order('role').order('name');
+  const c=h('div',{class:'card'},h('h2',null,'Аккаунты: '+(users||[]).length));
+  (users||[]).forEach(u=>{
+    const r=h('div',{class:'row'},h('div',{class:'info'},h('b',null,(u.name||u.login)+(u.active?'':' (отключён)')),h('div',{class:'muted'},u.login+(u.phone?' · '+u.phone:''))));
+    if(u.id!==me.id){
+      const s=h('select',null,Object.entries(ROLES).map(([k,v])=>h('option',{value:k,selected:k===u.role},v)));
+      s.onchange=async()=>{const {error}=await sb.from('profiles').update({role:s.value}).eq('id',u.id);if(error)return toast(error.message,true);await log('user_role',u.login+' -> '+s.value);toast('Роль изменена')};
+      r.append(s,h('button',{class:'sm',onclick:async()=>{await sb.from('profiles').update({active:!u.active}).eq('id',u.id);await log('user_toggle',u.login);render()}},u.active?'Отключить':'Включить'));
+    }else r.append(h('span',{class:'muted'},ROLES[u.role]+' (это вы)'));
+    c.append(r);
+  });
+  c.append(h('p',{class:'muted'},'Чтобы добавить мастера: пусть он зарегистрируется как клиент, затем выберите ему роль «Мастер». Пароль сотрудника меняется в панели Supabase, раздел Authentication.'));
+  app.append(c);
+}
+
+function drawMsgs(box,msgs,uid){
+  msgs.forEach(m=>{const mine=m.sender_id===uid;box.append(h('div',{class:'msg'+(mine?' mine':''),'data-id':m.id},h('div',null,m.text),h('div',{class:'muted',style:'font-size:.75rem'},fmtDT(m.created_at))))});
+  box.scrollTop=box.scrollHeight;
+}
+async function chatView(app,clientId,title){
+  const staff=isStaff();
+  const card=h('div',{class:'card'},h('h2',null,title));
+  const box=h('div',{class:'chat'});card.append(box);
+  let last=0;
+  async function poll(){
+    const {data}=await sb.from('chat_messages').select('*').eq('client_id',clientId).gt('id',last).order('id');
+    if(data&&data.length){last=data[data.length-1].id;drawMsgs(box,data,me.id);
+      await sb.from('chat_messages').update(staff?{read_by_staff:true}:{read_by_client:true}).eq('client_id',clientId).eq(staff?'read_by_staff':'read_by_client',false)}
+  }
+  const f=h('form',null);const t=h('input',{placeholder:'Сообщение',required:true,maxlength:4000,'aria-label':'Сообщение'});
+  f.append(t,h('button',{class:'pr'},'Отправить'));
+  f.onsubmit=async e=>{e.preventDefault();const text=t.value.trim();if(!text)return;
+    const {error}=await sb.from('chat_messages').insert({client_id:clientId,sender_id:me.id,text,read_by_client:!staff,read_by_staff:staff});
+    if(error)return toast('Не отправилось: '+error.message,true);t.value='';await log('chat_send','client='+clientId);poll()};
+  card.append(f);app.append(card);
+  await poll();
+  timer=setInterval(poll,3000);
+}
+async function pChat(app){await chatView(app,me.id,'Поддержка «Вакуум.студия»')}
+async function pThread(app){
+  const {data:c}=await sb.from('profiles').select('name,login').eq('id',chatClient).single();
+  app.append(h('button',{class:'gh',onclick:()=>go('chats')},'← Ко всем чатам'));
+  await chatView(app,chatClient,c?(c.name||c.login):'Клиент');
+}
+async function pChats(app){
+  const {data:clients}=await sb.from('profiles').select('id,name,login,phone').eq('role','client').eq('active',true).order('name');
+  const {data:msgs}=await sb.from('chat_messages').select('client_id,text,created_at,read_by_staff').order('id',{ascending:false});
+  const info={};(msgs||[]).forEach(m=>{const i=info[m.client_id]||(info[m.client_id]={last:m,unread:0});if(!m.read_by_staff)i.unread++});
+  const list=(clients||[]).slice().sort((a,b)=>{const x=info[a.id],y=info[b.id];return x&&y?new Date(y.last.created_at)-new Date(x.last.created_at):x?-1:y?1:(a.name||'').localeCompare(b.name||'')});
+  const c=h('div',{class:'card'},h('h2',null,'Чат с клиентами'));
+  list.forEach(u=>{const i=info[u.id];
+    c.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,u.name||u.login),h('div',{class:'muted'},i?i.last.text.slice(0,70):'Сообщений нет')),i&&i.unread?h('span',{class:'badge'},i.unread):null,h('button',{class:'sm',onclick:()=>go('thread',u.id)},'Открыть')))});
+  if(!list.length)c.append(h('p',{class:'muted'},'Клиентов пока нет.'));
+  app.append(c);
+}
+
+async function pDirector(app){
+  const cnt=async q=>(await q).count||0;
+  const head={count:'exact',head:true};
+  const [cl,wk,ba,bt,un]=await Promise.all([
+    cnt(sb.from('profiles').select('id',head).eq('role','client').eq('active',true)),
+    cnt(sb.from('profiles').select('id',head).eq('role','worker').eq('active',true)),
+    cnt(sb.from('bookings').select('id',head).eq('status','active')),
+    cnt(sb.from('bookings').select('id',head)),
+    sb.from('chat_messages').select('client_id').eq('read_by_staff',false).then(r=>new Set((r.data||[]).map(x=>x.client_id)).size)
+  ]);
+  const g=h('div',{class:'card'},h('h2',null,'Панель директора'));
+  const grid=h('div',{class:'grid'});
+  [['Клиентов',cl],['Мастеров',wk],['Активных записей',ba],['Всего записей',bt],['Чатов с новыми',un]].forEach(([t,v])=>grid.append(h('div',{class:'stat'},h('b',null,v),t)));
+  g.append(grid);
+  const {data:logs}=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(150);
+  const l=h('div',{class:'card'},h('h2',null,'Журнал действий'));
+  (logs||[]).forEach(x=>l.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.action),h('div',{class:'muted'},(x.user_name||'?')+(x.details?' · '+x.details:''))),h('span',{class:'muted'},fmtDT(x.created_at)))));
+  if(!(logs||[]).length)l.append(h('p',{class:'muted'},'Пока пусто.'));
+  app.append(g,l);
+}
+
+loadMe().then(()=>{renderNav();render()});
+</script>
+</body>
+</html>
