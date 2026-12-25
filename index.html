@@ -7,58 +7,83 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23291c3e'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%232f8f83' stroke-width='9'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23b4435c'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Golos+Text:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f1f4;--ink:#291c3e;--card:#fff;--teal:#2f8f83;--rose:#b4435c;--line:#291c3e22;color-scheme:light}
+:root{--bg:#f3eef6;--ink:#291c3e;--card:#fff;--teal:#2f8f83;--rose:#b4435c;--gold:#ffd23f;--line:#291c3e22;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#1b1228;--ink:#f6f1f4;--card:#291c3e;--line:#f6f1f433;color-scheme:dark}}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",sans-serif;min-height:100vh}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",sans-serif;min-height:100vh;overflow-x:hidden}
 h1,h2,h3{font-family:Unbounded,sans-serif;line-height:1.2}
 h2{font-size:1.4rem;margin-bottom:16px}
 h3{font-size:1rem;margin:18px 0 8px}
-header.top{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--ink);color:#f6f1f4;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.flake{position:absolute;top:-20px;color:#fff;text-shadow:0 0 6px #6aa8ffaa;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(360deg)}}
+header.top{display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(135deg,#291c3e,#4a2d63);color:#f6f1f4;position:sticky;top:0;z-index:5;flex-wrap:wrap;box-shadow:0 4px 20px #0004}
 header.top b{font-family:Unbounded,sans-serif;font-size:1.05rem;margin-right:auto;display:flex;align-items:center;gap:10px}
-header.top b i{width:22px;height:22px;border-radius:50%;border:6px solid var(--teal);background:var(--rose);display:inline-block}
+header.top b i{width:22px;height:22px;border-radius:50%;border:6px solid var(--teal);background:var(--rose);display:inline-block;animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+header.top::after{content:'';position:absolute;left:0;right:0;bottom:-10px;height:10px;background:radial-gradient(circle at 10px 0,#fff 9px,transparent 10px) 0 0/28px 10px repeat-x;opacity:.9;pointer-events:none}
 nav{display:flex;gap:6px;flex-wrap:wrap}
-nav button{background:transparent;color:inherit;border:1px solid #f6f1f455;padding:6px 12px;border-radius:999px;font:inherit;cursor:pointer}
+nav button{background:transparent;color:inherit;border:1px solid #f6f1f455;padding:6px 12px;border-radius:999px;font:inherit;cursor:pointer;transition:transform .2s,background .2s}
+nav button:hover{transform:translateY(-2px) scale(1.05);background:#ffffff22}
 nav button.on{background:var(--teal);border-color:var(--teal)}
-main{max-width:880px;margin:auto;padding:28px 18px 80px}
-.card{background:var(--card);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 18px #291c3e14;animation:up .5s both}
-@keyframes up{from{opacity:0;transform:translateY(14px)}}
-.hero{text-align:center;padding:48px 10px 30px}
-.hero h1{font-size:clamp(2rem,8vw,3.6rem);margin-bottom:10px}
-.hero .rings{width:120px;height:120px;border-radius:50%;border:26px solid var(--teal);background:var(--rose);margin:0 auto 24px;animation:pulse 3s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.06)}}
+main{max-width:880px;margin:auto;padding:36px 18px 80px;position:relative}
+.card{background:var(--card);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 18px #291c3e14;animation:up .6s cubic-bezier(.2,1.4,.4,1) both;transition:transform .3s,box-shadow .3s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 26px #291c3e22}
+@keyframes up{from{opacity:0;transform:translateY(24px) scale(.97)}}
+.hero{text-align:center;padding:40px 10px 24px;position:relative}
+.hero h1{font-size:clamp(2rem,8vw,3.6rem);margin-bottom:10px;background:linear-gradient(90deg,var(--teal),var(--rose),var(--gold),var(--teal));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+.rings{width:130px;height:130px;border-radius:50%;border:28px solid var(--teal);background:var(--rose);margin:0 auto 24px;animation:pulse 3s ease-in-out infinite;position:relative}
+.rings::before{content:'';position:absolute;inset:-46px;border-radius:50%;border:2px dashed var(--teal);opacity:.5;animation:spin 20s linear infinite}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 40px #b4435c66}}
+.decor{display:flex;justify-content:center;gap:18px;font-size:2.2rem;margin:6px 0 18px}
+.decor span{display:inline-block;animation:bounce 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*.25s)}
+@keyframes bounce{50%{transform:translateY(-12px) rotate(8deg)}}
+.garland{display:flex;justify-content:center;gap:14px;margin:0 0 6px}
+.garland i{width:12px;height:12px;border-radius:50%;animation:blink 2s infinite;animation-delay:calc(var(--i)*.3s)}
+.garland i:nth-child(4n+1){background:var(--rose)}.garland i:nth-child(4n+2){background:var(--gold)}.garland i:nth-child(4n+3){background:var(--teal)}.garland i:nth-child(4n){background:#5aa0ff}
+@keyframes blink{40%{opacity:.25;transform:scale(.7)}}
 input,select,textarea,button{font:inherit;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 form{display:grid;gap:10px}
 button.pr,button.sm{background:var(--rose);color:#fff;border:0;font-weight:600;cursor:pointer;transition:transform .15s}
-button.pr:hover,button.sm:hover{transform:scale(1.03)}
+button.pr:hover,button.sm:hover{transform:scale(1.04)}
 button.sm{padding:5px 10px;font-size:.85rem}
 button.gh{background:transparent;cursor:pointer}
-.row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0;flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0;flex-wrap:wrap;animation:up .5s both}
 .row:last-child{border:0}
 .row .info{flex:1;min-width:160px;overflow-wrap:anywhere}
 .muted{opacity:.65;font-size:.9rem}
 .msg{margin:6px 0;padding:8px 12px;border-radius:14px;max-width:80%;background:var(--bg);animation:up .3s both;overflow-wrap:anywhere}
 .msg.mine{margin-left:auto;background:var(--teal);color:#fff}
 .chat{max-height:50vh;overflow:auto;display:flex;flex-direction:column}
-.badge{background:var(--rose);color:#fff;border-radius:999px;padding:1px 8px;font-size:.8rem}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;animation:up .3s both;z-index:20;max-width:90vw}
+.badge{background:var(--rose);color:#fff;border-radius:999px;padding:1px 8px;font-size:.8rem;animation:pulse 1.6s infinite}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;animation:up .3s both;z-index:60;max-width:90vw}
 .toast.err{background:var(--rose);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.stat{text-align:center;padding:14px;border-radius:14px;background:var(--bg)}
+.stat{text-align:center;padding:14px;border-radius:14px;background:var(--bg);transition:transform .3s}
+.stat:hover{transform:rotate(-2deg) scale(1.05)}
 .stat b{display:block;font-family:Unbounded,sans-serif;font-size:1.6rem;color:var(--teal)}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cat-ico{font-size:1.6rem;margin-right:10px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snow{display:none}}
 </style>
 </head>
 <body>
+<div id="snow" aria-hidden="true"></div>
 <header class="top"><b><i></i>Вакуум.студия</b><nav id="nav"></nav></header>
 <main id="app"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sb=supabase.createClient('https://xpsjiyjrlldlbsymyepx.supabase.co','sb_publishable_rtJ1qAlyiYtA75PBkcdkRQ_veELQ3Fs');
 const DOMAIN='@vakuum.app';
-const ROLES={client:'Клиент',worker:'Мастер',director:'Директор'};
+const ROLES={client:'Клиент',worker:'Мастер',deputy:'Заместитель',director:'Директор'};
 const $=(s,p=document)=>p.querySelector(s);
 let me=null,page='home',timer=null,chatClient=null;
+
+// снег
+(function(){const s=$('#snow'),marks=['❄','❅','❆','•'];
+  for(let i=0;i<45;i++){const f=document.createElement('span');f.className='flake';f.textContent=marks[i%4];
+    f.style.cssText='left:'+Math.random()*100+'%;font-size:'+(8+Math.random()*16)+'px;opacity:'+(.4+Math.random()*.6)+';animation-duration:'+(8+Math.random()*12)+'s;animation-delay:-'+Math.random()*20+'s;--dx:'+(Math.random()*120-60)+'px';
+    s.append(f)}})();
 
 // безопасное создание элементов: текст всегда через textContent
 function h(tag,attrs,...kids){
@@ -83,7 +108,8 @@ async function loadMe(){
   me=data&&data.active?data:null;
   if(data&&!data.active){await sb.auth.signOut();toast('Аккаунт отключён',true)}
 }
-const isStaff=()=>me&&(me.role==='worker'||me.role==='director');
+const isStaff=()=>me&&['worker','deputy','director'].includes(me.role);
+const isBoss=()=>me&&['deputy','director'].includes(me.role);
 
 function renderNav(){
   const nav=$('#nav');nav.textContent='';
@@ -92,14 +118,14 @@ function renderNav(){
     items.push(['dash',isStaff()?'Записи':'Мои записи']);
     if(isStaff()){items.push(['cats','Категории'],['chats','Чат с клиентами'])}
     else items.push(['chat','Чат']);
-    if(me.role==='director')items.push(['users','Аккаунты'],['director','Панель']);
+    if(isBoss())items.push(['users','Аккаунты'],['director','Панель']);
     items.push(['out','Выйти']);
   }else items.push(['login','Войти']);
   items.forEach(([k,t])=>nav.append(h('button',{class:page===k?'on':'',onclick:()=>go(k)},t)));
 }
 async function go(p,arg){
   if(p==='out'){await log('logout');await sb.auth.signOut();me=null;page='home';clearInterval(timer);renderNav();return render()}
-  page=p;chatClient=arg||null;clearInterval(timer);renderNav();render();
+  page=p;chatClient=arg||null;clearInterval(timer);renderNav();render();scrollTo({top:0,behavior:'smooth'});
 }
 async function render(){
   const app=$('#app');app.textContent='';
@@ -107,11 +133,21 @@ async function render(){
   if(!me&&!['home','login'].includes(page))page='login';
   await (pages[page]||pHome)(app);
 }
+
+const ICONS=['🎄','🎁','⛄','✨','🔔'];
+const catIcon=i=>ICONS[i%ICONS.length];
+
 async function pHome(app){
-  app.append(h('div',{class:'hero'},h('div',{class:'rings'}),h('h1',null,'Вакуум.студия'),h('p',{class:'muted'},'Вакуумный массаж. Запись, чат с мастером и ваши сеансы в одном месте.')));
+  const hero=h('div',{class:'hero'},
+    h('div',{class:'garland'},[...Array(9)].map((_,i)=>h('i',{style:'--i:'+i}))),
+    h('div',{class:'rings'}),
+    h('h1',null,'Вакуум.студия'),
+    h('div',{class:'decor'},['🎄','🎁','⛄','🎅','⭐'].map((e,i)=>h('span',{style:'--i:'+i},e))),
+    h('p',{class:'muted'},'С наступающим Новым годом! Вакуумный массаж, запись и чат с мастером в одном месте.'));
+  app.append(hero);
   const {data:cats}=await sb.from('categories').select('*').eq('active',true).order('name');
   const c=h('div',{class:'card'},h('h2',null,'Что мы делаем'));
-  (cats||[]).forEach(x=>c.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.name),h('div',{class:'muted'},x.description)),h('span',null,x.price+' ₽ · '+x.duration+' мин'))));
+  (cats||[]).forEach((x,i)=>c.append(h('div',{class:'row',style:'animation-delay:'+(i*.08)+'s'},h('span',{class:'cat-ico'},catIcon(i)),h('div',{class:'info'},h('b',null,x.name),h('div',{class:'muted'},x.description)),h('span',null,x.price+' ₽ · '+x.duration+' мин'))));
   if(!(cats||[]).length)c.append(h('p',{class:'muted'},'Категории пока не добавлены.'));
   app.append(c);
   if(!me)app.append(h('div',{class:'card'},h('p',null,'Чтобы записаться и написать мастеру, зарегистрируйтесь.'),h('button',{class:'pr',onclick:()=>go('login')},'Войти или зарегистрироваться')));
@@ -120,7 +156,7 @@ async function pHome(app){
 let loginMode='in';
 async function pLogin(app){
   const reg=loginMode==='reg';
-  const f=h('form',{class:'card'},h('h2',null,reg?'Регистрация клиента':'Вход'));
+  const f=h('form',{class:'card'},h('h2',null,(reg?'Регистрация клиента':'Вход')+' 🎄'));
   const nm=reg?h('input',{placeholder:'Ваше имя',required:true,'aria-label':'Ваше имя'}):null;
   const lg=h('input',{placeholder:'Логин (латиница и цифры)',required:true,'aria-label':'Логин'});
   const pw=h('input',{type:'password',placeholder:'Пароль от 6 символов',required:true,'aria-label':'Пароль'});
@@ -144,12 +180,12 @@ async function pDash(app){
   const {data:books}=await sb.from('bookings').select('*, cat:categories(name), worker:profiles!bookings_worker_id_fkey(name,login), client:profiles!bookings_client_id_fkey(name,login)').order('day',{ascending:false}).order('time',{ascending:false});
   if(isStaff()){
     const {data:clients}=await sb.from('profiles').select('id,name,login,phone').eq('role','client').eq('active',true).order('name');
-    const {data:workers}=await sb.from('profiles').select('id,name,login').in('role',['worker','director']).eq('active',true).order('name');
+    const {data:workers}=await sb.from('profiles').select('id,name,login').in('role',['worker','deputy','director']).eq('active',true).order('name');
     const {data:cats}=await sb.from('categories').select('id,name').eq('active',true).order('name');
     const f=h('form',{class:'card'},h('h2',null,'Новая запись'));
     const client=h('select',null,h('option',{value:''},'Гость (впишу имя)'),(clients||[]).map(c=>h('option',{value:c.id},(c.name||c.login)+(c.phone?', '+c.phone:''))));
     const gn=h('input',{placeholder:'Имя гостя'});const gp=h('input',{placeholder:'Телефон гостя'});
-    const worker=h('select',null,(workers||[]).filter(w=>me.role==='director'||w.id===me.id).map(w=>h('option',{value:w.id,selected:w.id===me.id},w.name||w.login)));
+    const worker=h('select',null,(workers||[]).filter(w=>isBoss()||w.id===me.id).map(w=>h('option',{value:w.id,selected:w.id===me.id},w.name||w.login)));
     const cat=h('select',null,h('option',{value:''},'Своя категория'),(cats||[]).map(c=>h('option',{value:c.id},c.name)));
     const cc=h('input',{placeholder:'Своя категория (если не из списка)'});
     const day=h('input',{type:'date',required:true,'aria-label':'Дата'});const tm=h('input',{type:'time',required:true,'aria-label':'Время'});
@@ -163,7 +199,7 @@ async function pDash(app){
       const row={client_id:client.value||null,guest_name:client.value?null:gn.value.trim(),guest_phone:client.value?null:gp.value.trim(),worker_id:worker.value,category_id:cc.value.trim()?null:(cat.value||null),custom_category:cc.value.trim()||null,day:day.value,time:tm.value};
       const {error}=await sb.from('bookings').insert(row);
       if(error)return toast(error.code==='23505'?'У этого мастера уже есть запись на это время':'Ошибка: '+error.message,true);
-      await log('booking_new',day.value+' '+tm.value);toast('Запись создана');render();
+      await log('booking_new',day.value+' '+tm.value);toast('Запись создана 🎁');render();
     };
     app.append(f);
   }
@@ -205,7 +241,7 @@ async function pUsers(app){
     }else r.append(h('span',{class:'muted'},ROLES[u.role]+' (это вы)'));
     c.append(r);
   });
-  c.append(h('p',{class:'muted'},'Чтобы добавить мастера: пусть он зарегистрируется как клиент, затем выберите ему роль «Мастер». Пароль сотрудника меняется в панели Supabase, раздел Authentication.'));
+  c.append(h('p',{class:'muted'},'Чтобы добавить мастера или заместителя: пусть человек зарегистрируется как клиент, затем выберите ему роль в списке. Пароль сотрудника меняется в панели Supabase, раздел Authentication.'));
   app.append(c);
 }
 
