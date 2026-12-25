@@ -80,11 +80,82 @@ const ROLES={client:'Клиент',worker:'Мастер',deputy:'Замести�
 const $=(s,p=document)=>p.querySelector(s);
 let me=null,page='home',timer=null,chatClient=null;
 
-// снег
-(function(){const s=$('#snow'),marks=['❄','❅','❆','•'];
-  for(let i=0;i<45;i++){const f=document.createElement('span');f.className='flake';f.textContent=marks[i%4];
+// ===== сезоны и праздники: оформление выбирается по сегодняшней дате =====
+// Праздники: [месяц, день с, день по, ключ]. Сначала проверяются они, потом время года.
+// Это только примеры, добавляй свои строки сюда.
+const HOLIDAYS=[
+  [12,15,31,'newyear'],
+  [1,1,10,'newyear'],
+  [2,20,23,'feb23'],
+  [3,6,8,'mar8'],
+  [10,25,31,'halloween']
+];
+const THEMES={
+  newyear:{snow:['❄','❅','❆','•'],decor:['🎄','🎁','⛄','🎅','⭐'],icons:['🎄','🎁','⛄','✨','🔔'],mark:'🎄',
+    text:'С наступающим Новым годом! Вакуумный массаж, запись и чат с мастером в одном месте.',garland:true,flakes:45},
+  feb23:{snow:null,decor:['🎖','⭐','🛡','⭐','🎖'],icons:['⭐','🎖','🛡','✨','🔔'],mark:'⭐',
+    text:'С 23 Февраля! Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:0},
+  mar8:{snow:['🌸','🌷','•'],decor:['🌷','🌸','💐','🌸','🌷'],icons:['🌷','🌸','💐','✨','🔔'],mark:'🌷',
+    text:'С 8 Марта! Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:25},
+  halloween:{snow:['🍂','•'],decor:['🎃','👻','🦇','👻','🎃'],icons:['🎃','👻','🦇','✨','🔔'],mark:'🎃',
+    text:'Страшно красивый Хэллоуин! Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:20},
+  winter:{snow:['❄','❅','❆','•'],decor:['❄','⛄','✨','⛄','❄'],icons:['❄','⛄','✨','🔔','🎁'],mark:'❄',
+    text:'Зимой кожа особенно просит заботы. Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:30},
+  spring:{snow:['🌸','•'],decor:['🌷','🌱','🦋','🌱','🌷'],icons:['🌷','🌱','🦋','✨','🔔'],mark:'🌷',
+    text:'Весна, пора приводить себя в форму. Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:15},
+  summer:{snow:null,decor:['☀','🌴','🍉','🌴','☀'],icons:['☀','🌴','🍉','✨','🔔'],mark:'☀',
+    text:'Лето рядом, самое время подготовиться. Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:0},
+  none:{snow:null,decor:[],icons:['✨','🌿','💆','⭐','🔔'],mark:'✨',
+    text:'Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:0,label:'Без оформления'},
+  autumn:{snow:['🍂','🍁','•'],decor:['🍁','🍂','☕','🍂','🍁'],icons:['🍁','🍂','☕','✨','🔔'],mark:'🍁',
+    text:'Осень, время согреться и расслабиться. Вакуумный массаж, запись и чат с мастером в одном месте.',garland:false,flakes:20}
+};
+function pickTheme(d=new Date()){
+  const m=d.getMonth()+1,day=d.getDate();
+  const hit=HOLIDAYS.find(([mm,a,b])=>mm===m&&day>=a&&day<=b);
+  if(hit)return THEMES[hit[3]];
+  if(m===12||m<=2)return THEMES.winter;
+  if(m<=5)return THEMES.spring;
+  if(m<=8)return THEMES.summer;
+  return THEMES.autumn;
+}
+const THEME_NAMES={newyear:'Новый год',feb23:'23 Февраля',mar8:'8 Марта',halloween:'Хэллоуин',winter:'Зима',spring:'Весна',summer:'Лето',autumn:'Осень',none:'Без оформления'};
+// режим оформления лежит на сервере, у всех один: auto = по дате, manual = выбранный ивент, off = без оформления
+let SETTINGS={mode:'auto',event:null};
+const _q=new URLSearchParams(location.search).get('date');
+function currentTheme(){
+  if(_q&&!isNaN(new Date(_q)))return pickTheme(new Date(_q));
+  if(SETTINGS.mode==='off')return THEMES.none;
+  if(SETTINGS.mode==='manual'&&THEMES[SETTINGS.event])return THEMES[SETTINGS.event];
+  return pickTheme();
+}
+let T=currentTheme();
+async function loadSettings(){
+  try{
+    const {data}=await sb.from('site_settings').select('mode,event').eq('id',1).single();
+    if(data)SETTINGS={mode:data.mode,event:data.event};
+  }catch(e){}
+  return SETTINGS;
+}
+
+// снег и падающие значки: рисуется заново при каждой смене оформления
+function drawSnow(){
+  const s=$('#snow');s.textContent='';
+  if(!T.snow||!T.flakes){s.style.display='none';return}
+  s.style.display='';
+  const marks=T.snow;
+  for(let i=0;i<T.flakes;i++){const f=document.createElement('span');f.className='flake';f.textContent=marks[i%marks.length];
     f.style.cssText='left:'+Math.random()*100+'%;font-size:'+(8+Math.random()*16)+'px;opacity:'+(.4+Math.random()*.6)+';animation-duration:'+(8+Math.random()*12)+'s;animation-delay:-'+Math.random()*20+'s;--dx:'+(Math.random()*120-60)+'px';
-    s.append(f)}})();
+    s.append(f)}
+}
+// применить настройки с сервера; если оформление поменялось, перерисовать страницу
+let _themeKey='';
+async function syncTheme(first){
+  await loadSettings();
+  T=currentTheme();
+  const key=JSON.stringify([T.mark,T.text,T.flakes,T.garland]);
+  if(key!==_themeKey){_themeKey=key;drawSnow();if(!first&&page==='home')render()}
+}
 
 // безопасное создание элементов: текст всегда через textContent
 function h(tag,attrs,...kids){
@@ -135,16 +206,15 @@ async function render(){
   await (pages[page]||pHome)(app);
 }
 
-const ICONS=['🎄','🎁','⛄','✨','🔔'];
-const catIcon=i=>ICONS[i%ICONS.length];
+const catIcon=i=>T.icons[i%T.icons.length];
 
 async function pHome(app){
   const hero=h('div',{class:'hero'},
-    h('div',{class:'garland'},[...Array(9)].map((_,i)=>h('i',{style:'--i:'+i}))),
+    T.garland&&h('div',{class:'garland'},[...Array(9)].map((_,i)=>h('i',{style:'--i:'+i}))),
     h('div',{class:'rings'}),
     h('h1',null,'Вакуум.студия'),
-    h('div',{class:'decor'},['🎄','🎁','⛄','🎅','⭐'].map((e,i)=>h('span',{style:'--i:'+i},e))),
-    h('p',{class:'muted'},'С наступающим Новым годом! Вакуумный массаж, запись и чат с мастером в одном месте.'));
+    h('div',{class:'decor'},T.decor.map((e,i)=>h('span',{style:'--i:'+i},e))),
+    h('p',{class:'muted'},T.text));
   app.append(hero);
   const {data:cats}=await sb.from('categories').select('*').eq('active',true).order('name');
   const c=h('div',{class:'card'},h('h2',null,'Что мы делаем'));
@@ -157,7 +227,7 @@ async function pHome(app){
 let loginMode='in';
 async function pLogin(app){
   const reg=loginMode==='reg';
-  const f=h('form',{class:'card'},h('h2',null,(reg?'Регистрация клиента':'Вход')+' 🎄'));
+  const f=h('form',{class:'card'},h('h2',null,(reg?'Регистрация клиента':'Вход')+' '+T.mark));
   const nm=reg?h('input',{placeholder:'Ваше имя',required:true,'aria-label':'Ваше имя'}):null;
   const lg=h('input',{placeholder:'Логин (латиница и цифры)',required:true,'aria-label':'Логин'});
   const pw=h('input',{type:'password',placeholder:'Пароль от 6 символов',required:true,'aria-label':'Пароль'});
@@ -200,7 +270,7 @@ async function pDash(app){
       const row={client_id:client.value||null,guest_name:client.value?null:gn.value.trim(),guest_phone:client.value?null:gp.value.trim(),worker_id:worker.value,category_id:cc.value.trim()?null:(cat.value||null),custom_category:cc.value.trim()||null,day:day.value,time:tm.value};
       const {error}=await sb.from('bookings').insert(row);
       if(error)return toast(error.code==='23505'?'У этого мастера уже есть запись на это время':'Ошибка: '+error.message,true);
-      await log('booking_new',day.value+' '+tm.value);toast('Запись создана 🎁');render();
+      await log('booking_new',day.value+' '+tm.value);toast('Запись создана '+T.mark);render();
     };
     app.append(f);
   }
@@ -305,10 +375,28 @@ async function pDirector(app){
   const l=h('div',{class:'card'},h('h2',null,'Журнал действий'));
   (logs||[]).forEach(x=>l.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.action),h('div',{class:'muted'},(x.user_name||'?')+(x.details?' · '+x.details:''))),h('span',{class:'muted'},fmtDT(x.created_at)))));
   if(!(logs||[]).length)l.append(h('p',{class:'muted'},'Пока пусто.'));
-  app.append(g,l);
+  const ev=h('div',{class:'card'},h('h2',null,'Ивенты'));
+  ev.append(h('p',{class:'muted'},'Оформление сайта меняется сразу у всех посетителей.'));
+  const auto=h('input',{type:'checkbox',id:'evauto',style:'width:auto'});
+  auto.checked=SETTINGS.mode==='auto';
+  ev.append(h('label',{style:'display:flex;gap:10px;align-items:center;margin:12px 0'},auto,'Автоматика по дате'));
+  const sel=h('select',{'aria-label':'Ивент'},Object.entries(THEME_NAMES).map(([k,v])=>h('option',{value:k,selected:k===(SETTINGS.event||'newyear')},v)));
+  const info=h('p',{class:'muted'},'');
+  const showInfo=()=>{info.textContent=SETTINGS.mode==='auto'?'Сейчас: автоматика, по сегодняшней дате.':SETTINGS.mode==='off'?'Сейчас: оформление выключено.':'Сейчас вручную: '+(THEME_NAMES[SETTINGS.event]||'')};
+  async function save(mode,event){
+    const {error}=await sb.from('site_settings').update({mode,event,updated_by:me.id,updated_at:new Date().toISOString()}).eq('id',1);
+    if(error)return toast('Не сохранилось: '+error.message,true);
+    SETTINGS={mode,event};await log('event_set',mode+(event?' '+event:''));
+    T=currentTheme();drawSnow();showInfo();toast('Оформление изменено');
+  }
+  auto.onchange=()=>{auto.checked?save('auto',null):save(sel.value==='none'?'off':'manual',sel.value==='none'?null:sel.value)};
+  sel.onchange=()=>{auto.checked=false;save(sel.value==='none'?'off':'manual',sel.value==='none'?null:sel.value)};
+  ev.append(sel,info);showInfo();
+  app.append(g,ev,l);
 }
 
-loadMe().then(()=>{renderNav();render()});
+Promise.all([loadMe(),syncTheme(true)]).then(()=>{renderNav();render()});
+setInterval(()=>syncTheme(false),20000);
 </script>
 </body>
 </html>
