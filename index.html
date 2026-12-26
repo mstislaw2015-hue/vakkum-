@@ -17,7 +17,7 @@ h3{font-size:1rem;margin:18px 0 8px}
 #snow{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
 .flake{position:absolute;top:-20px;color:#fff;text-shadow:0 0 6px #6aa8ffaa;animation:fall linear infinite}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(360deg)}}
-header.top{display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(135deg,#291c3e,#4a2d63);color:#f6f1f4;position:sticky;top:0;z-index:5;flex-wrap:wrap;box-shadow:0 4px 20px #0004}
+header.top{display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(135deg,var(--h1,#291c3e),var(--h2,#4a2d63));color:#f6f1f4;position:sticky;top:0;z-index:5;flex-wrap:wrap;box-shadow:0 4px 20px #0004}
 header.top b{font-family:Unbounded,sans-serif;font-size:1.05rem;margin-right:auto;display:flex;align-items:center;gap:10px}
 header.top b i{width:22px;height:22px;border-radius:50%;border:6px solid var(--teal);background:var(--rose);display:inline-block;animation:spin 8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -66,6 +66,19 @@ button.gh{background:transparent;cursor:pointer}
 .stat b{display:block;font-family:Unbounded,sans-serif;font-size:1.6rem;color:var(--teal)}
 .cat-ico{font-size:1.6rem;margin-right:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snow{display:none}}
+body{background-image:radial-gradient(circle at 10% 15%,color-mix(in srgb,var(--teal) 22%,transparent),transparent 45%),radial-gradient(circle at 90% 80%,color-mix(in srgb,var(--rose) 22%,transparent),transparent 45%);background-attachment:fixed;transition:background-color .6s}
+main>*{animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
+main>*:nth-child(2){animation-delay:.1s}main>*:nth-child(3){animation-delay:.2s}main>*:nth-child(4){animation-delay:.3s}main>*:nth-child(5){animation-delay:.4s}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.94);filter:blur(6px)}}
+button.pr{position:relative;overflow:hidden}
+button.pr::after{content:'';position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(90deg,transparent,#fff6,transparent);animation:glint 2.8s infinite}
+@keyframes glint{60%,100%{left:130%}}
+button:active{transform:scale(.95)}
+input:focus,select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 30%,transparent);transition:box-shadow .3s}
+.cat-ico{display:inline-block;animation:bounce 2.4s ease-in-out infinite}
+.gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:var(--bg)}
+.gate form{width:min(340px,100%)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#snow{display:none}}
 </style>
 </head>
 <body>
@@ -76,7 +89,7 @@ button.gh{background:transparent;cursor:pointer}
 <script>
 const sb=supabase.createClient('https://xpsjiyjrlldlbsymyepx.supabase.co','sb_publishable_rtJ1qAlyiYtA75PBkcdkRQ_veELQ3Fs');
 const DOMAIN='@vakuum.app';
-const ROLES={client:'Клиент',worker:'Мастер',deputy:'Заместитель',director:'Директор'};
+const ROLES={client:'Клиент',worker:'Мастер',deputy:'Заместитель',director:'Директор',tester:'Тестировщик-программист'};
 const $=(s,p=document)=>p.querySelector(s);
 let me=null,page='home',timer=null,chatClient=null;
 
@@ -114,13 +127,10 @@ function pickTheme(d=new Date()){
   const m=d.getMonth()+1,day=d.getDate();
   const hit=HOLIDAYS.find(([mm,a,b])=>mm===m&&day>=a&&day<=b);
   if(hit)return THEMES[hit[3]];
-  if(m===12||m<=2)return THEMES.winter;
-  if(m<=5)return THEMES.spring;
-  if(m<=8)return THEMES.summer;
-  return THEMES.autumn;
+  return THEMES.none;
 }
 const THEME_NAMES={newyear:'Новый год',feb23:'23 Февраля',mar8:'8 Марта',halloween:'Хэллоуин',winter:'Зима',spring:'Весна',summer:'Лето',autumn:'Осень',none:'Без оформления'};
-// режим оформления лежит на сервере, у всех один: auto = по дате, manual = выбранный ивент, off = без оформления
+// режим оформления лежит на сервере, у всех один: auto = по праздникам (вне праздников без оформления), manual = выбранный ивент, off = без оформления
 let SETTINGS={mode:'auto',event:null,greetings_on:true,maintenance:false};
 const _q=new URLSearchParams(location.search).get('date');
 function currentTheme(){
@@ -138,8 +148,15 @@ async function loadSettings(){
   return SETTINGS;
 }
 
+// цвета всего сайта для каждого оформления: [кнопки, акцент, шапка 1, шапка 2]
+const COLORS={newyear:['#1f8a5b','#c62f45','#0f2a22','#8a1f33'],feb23:['#4f7a3a','#a8432f','#1f2b1a','#46602f'],mar8:['#c2568b','#d9466f','#6b2350','#c2568b'],halloween:['#7a3fb0','#d9620c','#160b22','#7a3000'],winter:['#2f7fb5','#5b63c9','#10243f','#2f6b95'],spring:['#3f9a5f','#d46a93','#1f4a33','#4f9a6a'],summer:['#0f8fa0','#e0702a','#0b4f63','#d9822b'],autumn:['#a86a1f','#a8432f','#3a1f10','#8a4a1f'],none:['#2f8f83','#b4435c','#291c3e','#4a2d63']};
+function paint(){
+  const k=Object.keys(THEMES).find(x=>THEMES[x]===T)||'none',c=COLORS[k],r=document.documentElement.style;
+  r.setProperty('--teal',c[0]);r.setProperty('--rose',c[1]);r.setProperty('--h1',c[2]);r.setProperty('--h2',c[3]);
+}
 // снег и падающие значки: рисуется заново при каждой смене оформления
 function drawSnow(){
+  paint();
   const s=$('#snow');s.textContent='';
   if(!T.snow||!T.flakes){s.style.display='none';return}
   s.style.display='';
@@ -180,17 +197,18 @@ async function loadMe(){
   me=data&&data.active?data:null;
   if(data&&!data.active){await sb.auth.signOut();toast('Аккаунт отключён',true)}
 }
-const isStaff=()=>me&&['worker','deputy','director'].includes(me.role);
-const isBoss=()=>me&&['deputy','director'].includes(me.role);
+const isStaff=()=>me&&['worker','deputy','director','tester'].includes(me.role);
+const isBoss=()=>me&&['deputy','director','tester'].includes(me.role);
 
 function renderNav(){
   const nav=$('#nav');nav.textContent='';
   const items=[['home','Главная']];
   if(me){
     items.push(['dash',isStaff()?'Записи':'Мои записи']);
-    if(isStaff()){items.push(['cats','Категории'],['chats','Чат с клиентами'])}
+    if(isStaff()){if(isBoss())items.push(['cats','Категории']);items.push(['chats','Чат с клиентами'])}
     else items.push(['chat','Чат']);
     if(isBoss())items.push(['users','Аккаунты'],['director','Панель']);
+    if(me.role==='tester')items.push(['journal','Журнал']);
     items.push(['out','Выйти']);
   }else items.push(['login','Войти']);
   items.forEach(([k,t])=>nav.append(h('button',{class:page===k?'on':'',onclick:()=>go(k)},t)));
@@ -205,7 +223,7 @@ async function render(){
     app.append(h('div',{class:'card hero'},h('div',{class:'rings'}),h('h2',null,'Технические работы'),h('p',{class:'muted'},'Мы немного обновляем сайт. Скоро вернёмся, загляните чуть позже.'),h('button',{class:'gh',onclick:()=>go('login')},'Вход для сотрудников')));
     return;
   }
-  const pages={home:pHome,login:pLogin,dash:pDash,cats:pCats,users:pUsers,chat:pChat,chats:pChats,thread:pThread,director:pDirector};
+  const pages={home:pHome,login:pLogin,dash:pDash,cats:pCats,users:pUsers,chat:pChat,chats:pChats,thread:pThread,director:pDirector,journal:pJournal};
   if(!me&&!['home','login'].includes(page))page='login';
   await (pages[page]||pHome)(app);
 }
@@ -255,7 +273,7 @@ async function pDash(app){
   const {data:books}=await sb.from('bookings').select('*, cat:categories(name), worker:profiles!bookings_worker_id_fkey(name,login), client:profiles!bookings_client_id_fkey(name,login)').order('day',{ascending:false}).order('time',{ascending:false});
   if(isStaff()){
     const {data:clients}=await sb.from('profiles').select('id,name,login,phone').eq('role','client').eq('active',true).order('name');
-    const {data:workers}=await sb.from('profiles').select('id,name,login').in('role',['worker','deputy','director']).eq('active',true).order('name');
+    const {data:workers}=await sb.from('profiles').select('id,name,login').in('role',['worker','deputy','director','tester']).eq('active',true).order('name');
     const {data:cats}=await sb.from('categories').select('id,name').eq('active',true).order('name');
     const f=h('form',{class:'card'},h('h2',null,'Новая запись'));
     const client=h('select',null,h('option',{value:''},'Гость (впишу имя)'),(clients||[]).map(c=>h('option',{value:c.id},(c.name||c.login)+(c.phone?', '+c.phone:''))));
@@ -290,6 +308,7 @@ async function pDash(app){
 }
 
 async function pCats(app){
+  if(!isBoss())return pDash(app);
   const {data:cats}=await sb.from('categories').select('*').order('active',{ascending:false}).order('name');
   const f=h('form',{class:'card'},h('h2',null,'Новая категория'));
   const n=h('input',{placeholder:'Название',required:true});const d=h('input',{placeholder:'Описание'});
@@ -305,12 +324,13 @@ async function pCats(app){
 }
 
 async function pUsers(app){
+  if(!isBoss())return pDash(app);
   const {data:users}=await sb.from('profiles').select('*').order('role').order('name');
   const c=h('div',{class:'card'},h('h2',null,'Аккаунты: '+(users||[]).length));
   (users||[]).forEach(u=>{
     const r=h('div',{class:'row'},h('div',{class:'info'},h('b',null,(u.name||u.login)+(u.active?'':' (отключён)')),h('div',{class:'muted'},u.login+(u.phone?' · '+u.phone:''))));
     if(u.id!==me.id){
-      const s=h('select',null,Object.entries(ROLES).map(([k,v])=>h('option',{value:k,selected:k===u.role},v)));
+      const s=h('select',null,Object.entries(ROLES).filter(([k])=>k!=='tester'||['director','tester'].includes(me.role)||u.role==='tester').map(([k,v])=>h('option',{value:k,selected:k===u.role},v)));
       s.onchange=async()=>{const {error}=await sb.from('profiles').update({role:s.value}).eq('id',u.id);if(error)return toast(error.message,true);await log('user_role',u.login+' -> '+s.value);toast('Роль изменена')};
       r.append(s,h('button',{class:'sm',onclick:async()=>{await sb.from('profiles').update({active:!u.active}).eq('id',u.id);await log('user_toggle',u.login);render()}},u.active?'Отключить':'Включить'));
     }else r.append(h('span',{class:'muted'},ROLES[u.role]+' (это вы)'));
@@ -361,7 +381,24 @@ async function pChats(app){
   app.append(c);
 }
 
+const ACTIONS={login:'Вход на сайт',logout:'Выход с сайта',register:'Регистрация клиента',booking_new:'Создана запись',booking_cancel:'Отменена запись',category_add:'Добавлена категория',category_toggle:'Категория включена или выключена',user_role:'Изменена роль',user_toggle:'Аккаунт включён или отключён',chat_send:'Отправлено сообщение в чат',event_set:'Изменено оформление',greetings_toggle:'Переключены автопоздравления',greeting_sent:'Отправлено поздравление',maintenance:'Переключены технические работы'};
+async function pJournal(app){
+  if(me.role!=='tester')return pDash(app);
+  const {data,error}=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(1000);
+  if(error)toast('Журнал не загрузился: '+error.message,true);
+  const help=h('div',{class:'card'},h('h2',null,'Все команды журнала'),Object.entries(ACTIONS).map(([k,v])=>h('div',{class:'row'},h('div',{class:'info'},h('b',null,v)),h('span',{class:'muted'},k))));
+  const q=h('input',{placeholder:'Поиск: имя, действие, детали','aria-label':'Поиск'});
+  const list=h('div',null);
+  const draw=()=>{list.textContent='';const f=q.value.trim().toLowerCase();
+    const rows=(data||[]).filter(x=>[x.user_name,x.action,ACTIONS[x.action],x.details].join(' ').toLowerCase().includes(f));
+    rows.forEach(x=>list.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,ACTIONS[x.action]||x.action),h('div',{class:'muted'},(x.user_name||'?')+(x.details?' · '+x.details:''))),h('span',{class:'muted'},fmtDT(x.created_at)))));
+    if(!rows.length)list.append(h('p',{class:'muted'},'Ничего не найдено.'))};
+  q.oninput=draw;draw();
+  app.append(h('div',{class:'card'},h('h2',null,'Журнал действий'),q,list),help);
+}
+
 async function pDirector(app){
+  if(!isBoss())return pDash(app);
   const cnt=async q=>(await q).count||0;
   const head={count:'exact',head:true};
   const [cl,wk,ba,bt,un]=await Promise.all([
@@ -377,7 +414,7 @@ async function pDirector(app){
   g.append(grid);
   const {data:logs}=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(150);
   const l=h('div',{class:'card'},h('h2',null,'Журнал действий'));
-  (logs||[]).forEach(x=>l.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,x.action),h('div',{class:'muted'},(x.user_name||'?')+(x.details?' · '+x.details:''))),h('span',{class:'muted'},fmtDT(x.created_at)))));
+  (logs||[]).forEach(x=>l.append(h('div',{class:'row'},h('div',{class:'info'},h('b',null,ACTIONS[x.action]||x.action),h('div',{class:'muted'},(x.user_name||'?')+(x.details?' · '+x.details:''))),h('span',{class:'muted'},fmtDT(x.created_at)))));
   if(!(logs||[]).length)l.append(h('p',{class:'muted'},'Пока пусто.'));
   const ev=h('div',{class:'card'},h('h2',null,'Ивенты'));
   ev.append(h('p',{class:'muted'},'Оформление сайта меняется сразу у всех посетителей.'));
@@ -432,7 +469,24 @@ async function pDirector(app){
   app.append(g,mt,ev,gr,l);
 }
 
-Promise.all([loadMe(),syncTheme(true)]).then(()=>{renderNav();render()});
+// пароль на сайт: сам пароль в коде не хранится, его проверяет база
+function askPassword(){
+  return new Promise(done=>{
+    try{if(sessionStorage.getItem('gate')==='ok')return done()}catch(e){}
+    const pw=h('input',{type:'password',placeholder:'Пароль',required:true,'aria-label':'Пароль'});
+    const f=h('form',{class:'card'},h('div',{class:'rings'}),h('h2',null,'Нужен пароль'),pw,h('button',{class:'pr'},'Войти'));
+    const box=h('div',{class:'gate'},f);
+    f.onsubmit=async e=>{e.preventDefault();
+      const {data,error}=await sb.rpc('check_site_password',{pw:pw.value});
+      if(error)return toast('Не удалось проверить пароль: '+error.message,true);
+      if(!data){pw.value='';return toast('Неверный пароль',true)}
+      try{sessionStorage.setItem('gate','ok')}catch(e){}
+      box.remove();done()};
+    document.body.append(box);pw.focus();
+  });
+}
+
+Promise.all([loadMe(),syncTheme(true)]).then(async()=>{drawSnow();await askPassword();renderNav();render()});
 setInterval(()=>syncTheme(false),20000);
 </script>
 </body>
